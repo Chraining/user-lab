@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: user-lab-backend
+  datasource:
+    url: jdbc:mysql://localhost:3306/user_lab?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&characterEncoding=utf8
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+
+server:
+  port: 8080
