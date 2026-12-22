@@ -1,8 +1,17 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import axios from 'axios'
 
 const api = axios.create({ baseURL: 'http://localhost:8080/api' })
+
+// Token is kept strictly in memory (never written to localStorage/sessionStorage)
+const token = ref('')
+const currentUser = ref('')
+const permissions = ref([])
+
+const loginUser = ref('')
+const loginPass = ref('')
+const authError = ref('')
 
 const users = ref([])
 const name = ref('')
@@ -11,10 +20,50 @@ const editingId = ref(null)
 const errorMsg = ref('')
 const statusMsg = ref('')
 
+const isLoggedIn = computed(() => Boolean(token.value))
+
+api.interceptors.request.use((config) => {
+  if (token.value) {
+    config.headers.Authorization = `Bearer ${token.value}`
+  }
+  return config
+})
+
 function formatError(err) {
   const status = err?.response?.status
   const msg = err?.response?.data?.message || err?.message || '请求失败'
   return status ? `HTTP ${status}: ${msg}` : msg
+}
+
+async function login() {
+  authError.value = ''
+  errorMsg.value = ''
+  statusMsg.value = ''
+  try {
+    const res = await api.post('/auth/login', {
+      username: loginUser.value,
+      password: loginPass.value
+    })
+    token.value = res.data.token
+    currentUser.value = res.data.username
+    permissions.value = res.data.permissions || []
+    loginPass.value = ''
+    statusMsg.value = `已登录账号：${currentUser.value}`
+    await loadUsers()
+  } catch (err) {
+    authError.value = formatError(err)
+  }
+}
+
+function logout() {
+  token.value = ''
+  currentUser.value = ''
+  permissions.value = []
+  users.value = []
+  resetForm()
+  errorMsg.value = ''
+  authError.value = ''
+  statusMsg.value = '已退出登录（内存态令牌已清除）'
 }
 
 async function loadUsers() {
@@ -72,8 +121,6 @@ async function removeUser(id) {
     errorMsg.value = formatError(err)
   }
 }
-
-onMounted(loadUsers)
 </script>
 
 <template>
@@ -82,6 +129,27 @@ onMounted(loadUsers)
       <h1>用户管理系统</h1>
       <p class="subtitle">在此维护用户信息</p>
     </header>
+
+    <section class="card auth-card">
+      <div class="bar">
+        <h2>身份认证与权限状态</h2>
+        <button v-if="isLoggedIn" id="btn-logout" type="button" class="secondary" @click="logout">退出登录</button>
+      </div>
+
+      <form v-if="!isLoggedIn" class="form-row" @submit.prevent="login">
+        <input id="login-username" v-model="loginUser" placeholder="用户名（admin / viewer）" />
+        <input id="login-password" v-model="loginPass" type="password" placeholder="密码" />
+        <button id="btn-login" type="submit">登录</button>
+      </form>
+
+      <div v-else class="session-info">
+        <span>当前账号：<strong>{{ currentUser }}</strong></span>
+        <span class="badge-list">
+          权限：<code v-for="p in permissions" :key="p" class="perm">{{ p }}</code>
+        </span>
+      </div>
+      <p v-if="authError" class="notice err">{{ authError }}</p>
+    </section>
 
     <section class="card">
       <h2>{{ editingId === null ? '新增用户' : `编辑用户 #${editingId}` }}</h2>
@@ -115,7 +183,7 @@ onMounted(loadUsers)
             </td>
           </tr>
           <tr v-if="users.length === 0">
-            <td colspan="4" class="empty">暂无用户数据</td>
+            <td colspan="4" class="empty">{{ isLoggedIn ? '暂无用户数据' : '请先登录后查看用户列表' }}</td>
           </tr>
         </tbody>
       </table>
@@ -129,7 +197,10 @@ onMounted(loadUsers)
 .head h1 { margin: 0 0 6px; font-size: 28px; color: #1e293b; }
 .subtitle { margin: 0; font-size: 14px; color: #64748b; }
 .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px 20px; margin-bottom: 18px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04); }
+.auth-card { border-left: 4px solid #2563eb; }
 .card h2 { margin: 0 0 12px; font-size: 17px; color: #334155; }
+.session-info { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+.perm { background: #eff6ff; color: #1d4ed8; padding: 2px 8px; border-radius: 4px; margin-right: 6px; font-size: 13px; }
 .form-row { display: flex; gap: 10px; flex-wrap: wrap; }
 input { flex: 1; min-width: 180px; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
 button { padding: 9px 16px; border: none; border-radius: 6px; background: #2563eb; color: #fff; font-size: 14px; cursor: pointer; }
