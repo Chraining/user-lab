@@ -1,0 +1,14 @@
+[S1] 实验一用户管理接口规范
+后端提供 /api/users REST 接口：POST /api/users 新增用户并返回 201（强制清空请求体传入的 id 并由 MySQL 自增回填主键），GET /api/users 查询全部用户返回 200，GET /api/users/{id} 按主键查询返回 200，PUT /api/users/{id} 更新用户返回 200，DELETE /api/users/{id} 删除用户返回 204。MyBatis SQL 统一使用 #{} 参数绑定防止 SQL 注入；姓名为空或邮箱格式非法时由参数校验返回 400。
+---
+[S2] 用户修改删除 404 规则与删除后验证方法
+对不存在的用户 ID 执行查询、修改（PUT /api/users/{id}）或删除（DELETE /api/users/{id}）时，业务层检查受影响行数或查询结果并抛出 404 Not Found。删除用户后可通过三步验证：1）再次请求 GET /api/users/{id} 应返回 HTTP 404；2）请求 GET /api/users 确认返回列表中不再包含该用户；3）在 MySQL 执行 SELECT * FROM users WHERE id = 目标ID 确认数据库中已无该记录。
+---
+[S3] 实验四登录认证与 Bearer 令牌机制
+用户通过 POST /api/auth/login 提交用户名与密码，后端校验 auth_user 表中的 enabled 状态与 BCrypt 密码哈希，验证通过后使用环境变量 JWT_SECRET_B64 签发 15 分钟有效期的 JWT。调用受保护接口必须在请求头携带 Authorization: Bearer <token>。前端仅在组件内存态保存令牌，不写入 localStorage 或 sessionStorage，刷新页面后需重新登录。
+---
+[S4] 实验四 RBAC 权限控制规则
+系统在 MySQL 中维护 auth_user、role、permission、auth_user_role、role_permission 五张表。ADMIN 角色拥有 user:read、user:write、ai:ask 权限；VIEWER 角色拥有 user:read、ai:ask 权限。JwtFilter 每次验签后会实时查库核对 enabled=1 与最新权限列表，禁用账号或撤除权限后旧令牌立即失效。未认证请求返回 401，已认证但缺少接口所需权限时返回 403。
+---
+[S5] 实验三 GitHub Actions CI 覆盖范围
+项目在 .github/workflows/ci.yml 中配置两个并行 Job：backend 使用 Temurin JDK 17 执行 mvn --batch-mode test，frontend 使用 Node 22.18.0 执行 npm ci 与 npm run build。当前 CI 仅覆盖后端独立单元测试与前端静态打包验证，不连接真实 MySQL 数据库，也不覆盖浏览器端到端联调与真实大模型接口调用。

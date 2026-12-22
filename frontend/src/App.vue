@@ -4,7 +4,7 @@ import axios from 'axios'
 
 const api = axios.create({ baseURL: 'http://localhost:8080/api' })
 
-// Token is kept strictly in memory (never written to localStorage/sessionStorage)
+// Token stays in memory only (never stored in localStorage/sessionStorage)
 const token = ref('')
 const currentUser = ref('')
 const permissions = ref([])
@@ -19,6 +19,12 @@ const email = ref('')
 const editingId = ref(null)
 const errorMsg = ref('')
 const statusMsg = ref('')
+
+const question = ref('')
+const answer = ref('')
+const sources = ref([])
+const aiLoading = ref(false)
+const aiError = ref('')
 
 const isLoggedIn = computed(() => Boolean(token.value))
 
@@ -39,6 +45,7 @@ async function login() {
   authError.value = ''
   errorMsg.value = ''
   statusMsg.value = ''
+  aiError.value = ''
   try {
     const res = await api.post('/auth/login', {
       username: loginUser.value,
@@ -63,7 +70,11 @@ function logout() {
   resetForm()
   errorMsg.value = ''
   authError.value = ''
-  statusMsg.value = '已退出登录（内存态令牌已清除）'
+  question.value = ''
+  answer.value = ''
+  sources.value = []
+  aiError.value = ''
+  statusMsg.value = '已退出登录（内存态令牌与会话状态已清除）'
 }
 
 async function loadUsers() {
@@ -121,6 +132,22 @@ async function removeUser(id) {
     errorMsg.value = formatError(err)
   }
 }
+
+async function askAssistant() {
+  aiError.value = ''
+  answer.value = ''
+  sources.value = []
+  aiLoading.value = true
+  try {
+    const res = await api.post('/ai/ask', { question: question.value })
+    answer.value = res.data.answer
+    sources.value = res.data.sources || []
+  } catch (err) {
+    aiError.value = formatError(err)
+  } finally {
+    aiLoading.value = false
+  }
+}
 </script>
 
 <template>
@@ -149,6 +176,22 @@ async function removeUser(id) {
         </span>
       </div>
       <p v-if="authError" class="notice err">{{ authError }}</p>
+    </section>
+
+    <section class="card ai-card">
+      <h2>学习搭子（课程资料 RAG 问答助手）</h2>
+      <form class="form-row" @submit.prevent="askAssistant">
+        <input id="ai-question" v-model="question" placeholder="输入课程相关问题（最多 500 字）" />
+        <button id="btn-ask" type="submit" :disabled="aiLoading">{{ aiLoading ? '思考中...' : '提问' }}</button>
+      </form>
+      <p v-if="aiError" id="ai-error" class="notice err">{{ aiError }}</p>
+      <div v-if="answer" id="ai-answer-box" class="ai-answer">
+        <div class="ai-meta" v-if="sources.length">
+          检索命中片段：
+          <code v-for="s in sources" :key="s.id" class="perm">{{ s.id }} (score={{ s.score }})</code>
+        </div>
+        <div id="ai-answer-text" class="answer-text">{{ answer }}</div>
+      </div>
     </section>
 
     <section class="card">
@@ -192,18 +235,23 @@ async function removeUser(id) {
 </template>
 
 <style scoped>
-.page { max-width: 920px; margin: 28px auto; padding: 0 20px; font-family: "Microsoft YaHei", system-ui, sans-serif; color: #0f172a; }
-.head { margin-bottom: 18px; }
+.page { max-width: 920px; margin: 24px auto; padding: 0 20px; font-family: "Microsoft YaHei", system-ui, sans-serif; color: #0f172a; }
+.head { margin-bottom: 16px; }
 .head h1 { margin: 0 0 6px; font-size: 28px; color: #1e293b; }
 .subtitle { margin: 0; font-size: 14px; color: #64748b; }
-.card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px 20px; margin-bottom: 18px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04); }
+.card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px 20px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04); }
 .auth-card { border-left: 4px solid #2563eb; }
-.card h2 { margin: 0 0 12px; font-size: 17px; color: #334155; }
+.ai-card { border-left: 4px solid #059669; }
+.card h2 { margin: 0 0 10px; font-size: 17px; color: #334155; }
 .session-info { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; font-size: 14px; }
 .perm { background: #eff6ff; color: #1d4ed8; padding: 2px 8px; border-radius: 4px; margin-right: 6px; font-size: 13px; }
+.ai-answer { margin-top: 12px; padding: 12px 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; }
+.ai-meta { margin-bottom: 8px; font-size: 13px; color: #475569; }
+.answer-text { white-space: pre-wrap; line-height: 1.65; font-size: 14px; color: #0f172a; }
 .form-row { display: flex; gap: 10px; flex-wrap: wrap; }
 input { flex: 1; min-width: 180px; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
 button { padding: 9px 16px; border: none; border-radius: 6px; background: #2563eb; color: #fff; font-size: 14px; cursor: pointer; }
+button:disabled { opacity: 0.6; cursor: not-allowed; }
 button.secondary { background: #64748b; }
 button.danger { background: #dc2626; }
 .bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
