@@ -80,6 +80,7 @@ onMounted(loadUsers)
   <main class="page">
     <header class="head">
       <h1>用户管理系统</h1>
+      <p class="subtitle">在此维护用户信息</p>
     </header>
 
     <section class="card">
@@ -126,6 +127,7 @@ onMounted(loadUsers)
 .page { max-width: 920px; margin: 28px auto; padding: 0 20px; font-family: "Microsoft YaHei", system-ui, sans-serif; color: #0f172a; }
 .head { margin-bottom: 18px; }
 .head h1 { margin: 0 0 6px; font-size: 28px; color: #1e293b; }
+.subtitle { margin: 0; font-size: 14px; color: #64748b; }
 .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px 20px; margin-bottom: 18px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04); }
 .card h2 { margin: 0 0 12px; font-size: 17px; color: #334155; }
 .form-row { display: flex; gap: 10px; flex-wrap: wrap; }
